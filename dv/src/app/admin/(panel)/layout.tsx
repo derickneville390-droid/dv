@@ -1,9 +1,12 @@
-// app/admin/(panel)/layout.tsx (NEW)
+// app/admin/(panel)/layout.tsx
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { AdminNav } from "@/components/admin/admin-nav";
 import { requireAdmin } from "@/lib/admin/session";
 import { createAdminClient } from "@/lib/supabase/admin";
+
+// Admin pages depend on cookies and live data, so never pre-build them.
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: { default: "Admin", template: "%s | Admin" },
