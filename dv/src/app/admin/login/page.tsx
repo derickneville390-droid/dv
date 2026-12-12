@@ -1,10 +1,12 @@
-// app/admin/login/page.tsx (NEW)
+// app/admin/login/page.tsx
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Lock } from "lucide-react";
 import { isAdmin } from "@/lib/admin/session";
 import { LoginForm } from "@/components/admin/login-form";
+
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Admin login",
