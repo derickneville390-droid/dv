@@ -1,0 +1,63 @@
+/* app/globals.css (MODIFY) */
+@import "tailwindcss";
+
+@theme inline {
+  --color-vault: #0a0a0f;
+  --color-panel: #14141b;
+  --color-panel-2: #1c1c26;
+  --color-line: #2a2a36;
+  --color-ink: #f4f4f6;
+  --color-muted: #9a9aa8;
+  --color-gold: #e8b04a;
+  --color-gold-dark: #c8922f;
+  --color-danger: #ef4444;
+  --color-success: #22c55e;
+
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-poppins), ui-sans-serif, system-ui, sans-serif;
+
+  --shadow-glow: 0 0 0 1px rgb(232 176 74 / 0.25), 0 8px 30px -8px rgb(232 176 74 / 0.35);
+}
+
+html {
+  color-scheme: dark;
+}
+
+body {
+  background-color: var(--color-vault);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  -webkit-tap-highlight-color: transparent;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-gold);
+  outline-offset: 2px;
+}
+
+::selection {
+  background: rgb(232 176 74 / 0.3);
+  color: var(--color-ink);
+}
+
+/* Horizontal chip rows look cleaner without a scrollbar */
+@utility no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
