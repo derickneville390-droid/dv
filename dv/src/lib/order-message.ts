@@ -1,5 +1,5 @@
-// lib/order-message.ts (NEW)
-import type { StoreSettings } from "@/lib/types";
+// lib/order-message.ts
+import type { ContactMethod, StoreSettings } from "@/lib/types";
 import { cartTotal, formatPrice } from "@/lib/money";
 
 export function buildOrderMessage(
@@ -27,13 +27,16 @@ function withText(link: string, message: string): string {
   return `${link}${separator}text=${encodeURIComponent(message)}`;
 }
 
+// Builds the link for the channel the customer picked.
+// Returns null when the admin has not set up that channel.
 export function buildContactUrl(
-  settings: Pick<StoreSettings, "contactMethod" | "telegramLink" | "whatsappLink">,
+  settings: Pick<StoreSettings, "telegramLink" | "whatsappLink">,
+  channel: ContactMethod,
   message: string
-): string {
-  const whatsapp = settings.whatsappLink?.trim() ?? "";
-
-  if (settings.contactMethod === "whatsapp" && whatsapp !== "") {
+): string | null {
+  if (channel === "whatsapp") {
+    const whatsapp = settings.whatsappLink?.trim() ?? "";
+    if (whatsapp === "") return null;
     // A bare phone number becomes a wa.me link; anything else is used as given.
     const base = /^\+?\d+$/.test(whatsapp)
       ? `https://wa.me/${whatsapp.replace("+", "")}`
@@ -41,6 +44,9 @@ export function buildContactUrl(
     return withText(base, message);
   }
 
-  // VERIFY: Telegram username links (t.me/name) may ignore the text prefill on some clients.
-  return withText(settings.telegramLink.trim(), message);
+  const telegram = settings.telegramLink.trim();
+  if (telegram === "") return null;
+  // Telegram username links may ignore the text prefill, so the cart also
+  // copies the message to the clipboard as a backup.
+  return withText(telegram, message);
 }
