@@ -1,9 +1,18 @@
-// components/store/cart-sheet.tsx (NEW)
+// components/store/cart-sheet.tsx
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Minus, Plus, ShoppingBag, Trash2, X } from "lucide-react";
+import {
+  ArrowLeft,
+  MessageCircle,
+  Minus,
+  Plus,
+  Send,
+  ShoppingBag,
+  Trash2,
+  X,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useCart } from "@/components/cart/cart-provider";
 import { formatPrice } from "@/lib/money";
@@ -15,23 +24,24 @@ import { getVisitorId } from "@/lib/visitor";
 type CartSheetProps = {
   open: boolean;
   onClose: () => void;
-  settings: Pick<
-    StoreSettings,
-    "storeName" | "contactMethod" | "telegramLink" | "whatsappLink"
-  >;
+  settings: Pick<StoreSettings, "storeName" | "telegramLink" | "whatsappLink">;
+};
+
+const CHANNEL_LABEL: Record<ContactMethod, string> = {
+  telegram: "Telegram",
+  whatsapp: "WhatsApp",
 };
 
 export function CartSheet({ open, onClose, settings }: CartSheetProps) {
   const { lines, total, setQty, remove, clear } = useCart();
   const panelRef = useRef<HTMLDivElement>(null);
+  const [choosing, setChoosing] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
 
-  // Whatsapp is only used when it is chosen AND a link exists; otherwise Telegram.
-  const channel: ContactMethod =
-    settings.contactMethod === "whatsapp" &&
-    settings.whatsappLink !== null &&
-    settings.whatsappLink.trim() !== ""
-      ? "whatsapp"
-      : "telegram";
+  // Only channels the admin has set up are offered.
+  const channels: ContactMethod[] = [];
+  if (settings.telegramLink.trim() !== "") channels.push("telegram");
+  if ((settings.whatsappLink ?? "").trim() !== "") channels.push("whatsapp");
 
   // Close on Escape while the sheet is open.
   useEffect(() => {
@@ -63,7 +73,15 @@ export function CartSheet({ open, onClose, settings }: CartSheetProps) {
     };
   }, [open]);
 
-  const handleOrder = () => {
+  // Start fresh every time the cart is closed.
+  useEffect(() => {
+    if (!open) {
+      setChoosing(false);
+      setNotice(null);
+    }
+  }, [open]);
+
+  const order = (channel: ContactMethod) => {
     if (lines.length === 0) return;
 
     const message = buildOrderMessage(
@@ -74,7 +92,8 @@ export function CartSheet({ open, onClose, settings }: CartSheetProps) {
         qty: line.qty,
       })),
     );
-    const url = buildContactUrl(settings, message);
+    const url = buildContactUrl(settings, channel, message);
+    if (url === null) return;
 
     // Not awaited: the link must open inside this click, or popup blockers may stop it.
     logOrderClickAction({
@@ -86,11 +105,37 @@ export function CartSheet({ open, onClose, settings }: CartSheetProps) {
       })),
     }).catch(() => undefined);
 
+    // Telegram may ignore the pre-filled text, so keep a copy ready to paste.
+    if (channel === "telegram") {
+      try {
+        void navigator.clipboard.writeText(message).catch(() => undefined);
+        setNotice(
+          "Your order was copied. If the chat opens empty, just paste it.",
+        );
+      } catch {
+        setNotice(null);
+      }
+    } else {
+      setNotice(null);
+    }
+
     const opened = window.open(url, "_blank", "noopener,noreferrer");
     if (opened === null) {
       window.location.assign(url);
     }
+
+    setChoosing(false);
     // The cart is kept: the customer may not finish the chat.
+  };
+
+  const handleGetProduct = () => {
+    if (lines.length === 0 || channels.length === 0) return;
+    if (channels.length === 1) {
+      order(channels[0]);
+      return;
+    }
+    setNotice(null);
+    setChoosing(true);
   };
 
   return (
@@ -229,19 +274,67 @@ export function CartSheet({ open, onClose, settings }: CartSheetProps) {
                       {formatPrice(total)}
                     </span>
                   </div>
-                  <Button size="lg" fullWidth onClick={handleOrder}>
-                    Get Product
-                  </Button>
-                  <p className="text-center text-xs text-muted">
-                    {channel === "whatsapp"
-                      ? "You will finish your order on WhatsApp."
-                      : "You will finish your order on Telegram."}
-                  </p>
-                  <div className="flex justify-center">
-                    <Button variant="ghost" onClick={clear}>
-                      Clear cart
-                    </Button>
-                  </div>
+
+                  {channels.length === 0 ? (
+                    <p className="rounded-xl border border-line bg-panel-2 px-3 py-3 text-center text-sm text-muted">
+                      Ordering is not set up yet. Please check back soon.
+                    </p>
+                  ) : choosing ? (
+                    <div className="space-y-2">
+                      <p className="text-center text-sm font-medium text-ink">
+                        Where do you want to order?
+                      </p>
+                      {channels.map((channel) => (
+                        <Button
+                          key={channel}
+                          size="lg"
+                          fullWidth
+                          variant={channel === "telegram" ? "primary" : "secondary"}
+                          onClick={() => order(channel)}
+                        >
+                          {channel === "telegram" ? (
+                            <Send className="size-5" aria-hidden="true" />
+                          ) : (
+                            <MessageCircle className="size-5" aria-hidden="true" />
+                          )}
+                          Order on {CHANNEL_LABEL[channel]}
+                        </Button>
+                      ))}
+                      <div className="flex justify-center">
+                        <Button
+                          variant="ghost"
+                          onClick={() => setChoosing(false)}
+                        >
+                          <ArrowLeft className="size-4" aria-hidden="true" />
+                          Back
+                        </Button>
+                      </div>
+                    </div>
+                  ) : (
+                    <>
+                      <Button size="lg" fullWidth onClick={handleGetProduct}>
+                        Get Product
+                      </Button>
+                      <p className="text-center text-xs text-muted">
+                        {channels.length > 1
+                          ? "Next, choose Telegram or WhatsApp to finish your order."
+                          : `You will finish your order on ${CHANNEL_LABEL[channels[0]]}.`}
+                      </p>
+                      {notice ? (
+                        <p
+                          role="status"
+                          className="rounded-xl border border-success/40 bg-success/10 px-3 py-2 text-center text-xs text-success"
+                        >
+                          {notice}
+                        </p>
+                      ) : null}
+                      <div className="flex justify-center">
+                        <Button variant="ghost" onClick={clear}>
+                          Clear cart
+                        </Button>
+                      </div>
+                    </>
+                  )}
                 </div>
               </>
             )}
