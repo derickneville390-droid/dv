@@ -1,4 +1,4 @@
-// lib/admin/settings-actions.ts (NEW)
+// lib/admin/settings-actions.ts
 "use server";
 
 import { revalidatePath } from "next/cache";
@@ -19,9 +19,6 @@ const schema = z.object({
     .trim()
     .min(1, "Enter a store name.")
     .max(40, "The store name can be at most 40 characters."),
-  contactMethod: z.enum(["telegram", "whatsapp"], {
-    error: "Choose Telegram or WhatsApp.",
-  }),
 });
 
 // Digits, spaces, dashes, brackets and one optional leading +
@@ -79,7 +76,6 @@ export async function saveSettingsAction(
 
   const parsed = schema.safeParse({
     storeName: text(formData, "storeName"),
-    contactMethod: text(formData, "contactMethod"),
   });
   if (!parsed.success) {
     return {
@@ -87,7 +83,7 @@ export async function saveSettingsAction(
       message: parsed.error.issues[0]?.message ?? "Please check the form.",
     };
   }
-  const { storeName, contactMethod } = parsed.data;
+  const { storeName } = parsed.data;
 
   const telegramLink = text(formData, "telegramLink").trim();
   if (!isHttpsUrl(telegramLink)) {
@@ -100,9 +96,6 @@ export async function saveSettingsAction(
 
   const whatsapp = normaliseWhatsapp(text(formData, "whatsappLink").trim());
   if (!whatsapp.ok) return { ok: false, message: whatsapp.message };
-  if (contactMethod === "whatsapp" && whatsapp.value === null) {
-    return { ok: false, message: "Add your WhatsApp number or link first." };
-  }
 
   const removeLogo = text(formData, "removeLogo") === "1";
   const logoFile = getUploadedFile(formData, "logo");
@@ -128,7 +121,8 @@ export async function saveSettingsAction(
           id: 1,
           store_name: storeName,
           logo_url: newLogoUrl,
-          contact_method: contactMethod,
+          // Customers now pick the channel at checkout; keep the stored value as is.
+          contact_method: current.contactMethod,
           telegram_link: telegramLink,
           whatsapp_link: whatsapp.value,
           updated_at: new Date().toISOString(),
