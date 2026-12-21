@@ -1,36 +1,18 @@
-// components/store/product-card.tsx (NEW)
+// components/store/product-card.tsx
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { motion } from "framer-motion";
-import { Check, ImageOff, ShoppingCart, Star } from "lucide-react";
+import { Eye, ImageOff, Star } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { ProductSheet } from "@/components/store/product-sheet";
 import { useCart } from "@/components/cart/cart-provider";
 import { formatPrice } from "@/lib/money";
 import type { Product } from "@/lib/types";
 
 export function ProductCard({ product }: { product: Product }) {
-  const { add, qtyOf, hydrated } = useCart();
-  const [justAdded, setJustAdded] = useState(false);
-  const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  useEffect(() => {
-    return () => {
-      if (timeoutRef.current) clearTimeout(timeoutRef.current);
-    };
-  }, []);
-
-  function handleAdd() {
-    add({
-      id: product.id,
-      name: product.name,
-      price: product.price,
-      imageUrl: product.imageUrl,
-    });
-    setJustAdded(true);
-    if (timeoutRef.current) clearTimeout(timeoutRef.current);
-    timeoutRef.current = setTimeout(() => setJustAdded(false), 1200);
-  }
+  const { qtyOf, hydrated } = useCart();
+  const [open, setOpen] = useState(false);
 
   const inCart = qtyOf(product.id);
 
@@ -41,7 +23,12 @@ export function ProductCard({ product }: { product: Product }) {
       transition={{ duration: 0.25 }}
       className="overflow-hidden rounded-2xl border border-line bg-panel"
     >
-      <div className="relative aspect-square bg-panel-2">
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        aria-label={`View ${product.name}`}
+        className="relative block aspect-square w-full bg-panel-2"
+      >
         {product.imageUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
@@ -61,10 +48,16 @@ export function ProductCard({ product }: { product: Product }) {
             {product.badge}
           </span>
         ) : null}
-      </div>
+      </button>
 
       <div className="flex flex-col gap-2 p-3">
         <h3 className="line-clamp-2 font-semibold text-ink">{product.name}</h3>
+
+        {product.description ? (
+          <p className="line-clamp-2 text-xs leading-relaxed text-muted">
+            {product.description}
+          </p>
+        ) : null}
 
         {product.rating > 0 ? (
           <div className="flex items-center gap-1 text-sm">
@@ -89,20 +82,17 @@ export function ProductCard({ product }: { product: Product }) {
           <p className="text-xs text-success">In cart: {inCart}</p>
         ) : null}
 
-        <Button fullWidth onClick={handleAdd}>
-          {justAdded ? (
-            <>
-              <Check className="size-4" aria-hidden="true" />
-              Added
-            </>
-          ) : (
-            <>
-              <ShoppingCart className="size-4" aria-hidden="true" />
-              Add to Cart
-            </>
-          )}
+        <Button fullWidth onClick={() => setOpen(true)}>
+          <Eye className="size-4" aria-hidden="true" />
+          View
         </Button>
       </div>
+
+      <ProductSheet
+        product={product}
+        open={open}
+        onClose={() => setOpen(false)}
+      />
     </motion.article>
   );
 }
